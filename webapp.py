@@ -21,6 +21,7 @@ import math
 import os
 import queue
 import re
+import signal
 import sys
 import threading
 import time
@@ -698,6 +699,33 @@ def make_server(app: App, host: str, port: int) -> ThreadingHTTPServer:
     return server
 
 
+def stop_with_process(server: ThreadingHTTPServer, pid: int, interval: float = 2.0) -> threading.Thread:
+    """Shut `server` down once process `pid` has exited.
+
+    The Mac app passes its own process id, so the planner stops with the app even when
+    the app can't stop it itself, for example when it's force quit."""
+    def watch():
+        while True:
+            time.sleep(interval)
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            except PermissionError:  # still running, as another user
+                pass
+        print(f"\nThe app that started the planner (process {pid}) has quit, so the planner is stopping.",
+              flush=True)
+        server.shutdown()
+
+    thread = threading.Thread(target=watch, name=f"watch-{pid}", daemon=True)
+    thread.start()
+    return thread
+
+
+def _interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--export", "--export-dir", dest="export",
@@ -708,7 +736,12 @@ def main(argv=None):
                          "other devices on your network use it, with no password, so only do that "
                          "on a network you trust.")
     ap.add_argument("--no-browser", action="store_true", help="don't open the page in a browser")
+    ap.add_argument("--watch-pid", type=int, metavar="PID",
+                    help="stop when process PID exits. The Mac app passes its own, so the planner "
+                         "stops with the app.")
     args = ap.parse_args(argv)
+    if args.watch_pid is not None and os.name != "posix":
+        ap.error("--watch-pid works on macOS and Linux only")
 
     problem = None
     try:
@@ -728,9 +761,15 @@ def main(argv=None):
                  f"Is webapp.py already running? Otherwise try --port {args.port + 1}.")
     shown_host = "127.0.0.1" if server.allowed_hosts is None else args.host
     url = f"http://{shown_host}:{args.port}/"
-    print(f"\nNew Roads Planner is running at {url}\nPress Ctrl+C to stop.", flush=True)
+    if args.watch_pid is not None:
+        stop_with_process(server, args.watch_pid)
+        print(f"\nNew Roads Planner is running at {url}\nIt stops when the app that started it quits.",
+              flush=True)
+    else:
+        print(f"\nNew Roads Planner is running at {url}\nPress Ctrl+C to stop.", flush=True)
     if not args.no_browser:
         threading.Timer(0.6, webbrowser.open, args=(url,)).start()
+    signal.signal(signal.SIGTERM, _interrupt)  # `kill` stops it the way Ctrl+C does
     try:
         server.serve_forever()
     except KeyboardInterrupt:

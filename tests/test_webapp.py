@@ -1,7 +1,10 @@
 """The web app's HTTP API end to end, on a synthetic street grid: python -m unittest discover tests"""
+import contextlib
 import http.client
+import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -351,6 +354,32 @@ class WebAppTests(unittest.TestCase):
             self.assertEqual(self.request("GET", path)[0], 200, path)
         for path in ("/../webapp.py", "/%2e%2e/webapp.py", "/nope.html", "/api/nope"):
             self.assertEqual(self.request("GET", path)[0], 404, path)
+
+
+@unittest.skipUnless(os.name == "posix", "--watch-pid is for macOS and Linux")
+class StopWithProcessTests(unittest.TestCase):
+    """--watch-pid: the Mac app passes its process id, so the server stops when the app quits."""
+
+    def test_stops_when_the_watched_process_exits(self):
+        server = webapp.make_server(None, "127.0.0.1", 0)
+        serving = threading.Thread(target=server.serve_forever, daemon=True)
+        serving.start()
+        app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                webapp.stop_with_process(server, app.pid, interval=0.05)
+                time.sleep(0.3)
+                self.assertTrue(serving.is_alive())  # still serving while the app runs
+                app.kill()
+                app.wait()  # reaped, as launchd reaps a quit app
+                serving.join(timeout=5)
+            self.assertFalse(serving.is_alive())
+            self.assertIn(f"process {app.pid}", out.getvalue())
+        finally:
+            if app.poll() is None:
+                app.kill()
+                app.wait()
+            server.server_close()
 
 
 if __name__ == "__main__":
