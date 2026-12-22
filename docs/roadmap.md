@@ -33,6 +33,8 @@ there. The issues are labelled by area:
   - Also: a Clear button, an aerial view, a clearer colour for roads you've done, and a new icon.
 - **v0.4, Brisbane's bike network.** Rides can favour Brisbane City Council's cycle routes with a
   strength dial, the network can be shown on the map, and routes report how much of them is on it.
+- **v0.5, a Mac app** ([#19](https://github.com/jmogil/new-roads-planner/issues/19)). Double-click
+  it to start the planner and open the page, and quit it to stop the planner.
 
 ## Next: web app
 
@@ -93,9 +95,9 @@ It's being worked through in [#18](https://github.com/jmogil/new-roads-planner/i
 - **OpenStreetMap usage policies:** the public Overpass, Nominatim and tile servers aren't meant
   for a busy service, so it would need its own extracts or paid providers.
 
-A lighter step first: package the local app so it starts with a double-click
-([#19](https://github.com/jmogil/new-roads-planner/issues/19)), and use `--host 0.0.0.0`
-(already supported) for phones on the home network.
+Lighter steps came first. The Mac app starts the local planner with a double-click
+([#19](https://github.com/jmogil/new-roads-planner/issues/19)), and `--host 0.0.0.0` serves
+phones on the home network.
 
 ## Open questions
 
