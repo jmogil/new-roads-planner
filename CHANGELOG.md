@@ -2,6 +2,25 @@
 
 All notable changes to this project.
 
+## 0.5.0, 2026-12-22
+
+### Added
+
+- **A Mac app** ([#19](https://github.com/jmogil/new-roads-planner/issues/19)). Build it once
+  with `.venv/bin/python macos/build_app.py`, then double-click **New Roads Planner.app**:
+  - It starts the planner and opens the page once the planner's ready. Clicking its Dock icon
+    opens the page again, and quitting it stops the planner.
+  - If the planner is already running, in Terminal say, it opens that and leaves it alone.
+  - If the planner can't start, or stops unexpectedly, it says why, from the planner's log in
+    `~/Library/Logs`.
+  - Its icon is the web app's map-and-road favicon, drawn at Mac icon sizes.
+- `webapp.py --watch-pid PID` stops the planner when that process exits. The app passes its own
+  process ID, so the planner stops even if the app is force quit.
+
+### Changed
+
+- `webapp.py` stops cleanly when it gets SIGTERM (from `kill`), as it does on Ctrl+C.
+
 ## 0.4.0, 2026-11-26
 
 ### Added

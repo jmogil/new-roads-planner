@@ -36,12 +36,53 @@ export.
 | `--port N` | Serve on another port (default 8765). |
 | `--host ADDRESS` | Which network address to listen on. The default, `127.0.0.1`, means this computer only. See [Using it from your phone](#using-it-from-your-phone). |
 | `--no-browser` | Don't open a browser tab. |
+| `--watch-pid PID` | Stop when process PID exits. The Mac app uses this, so the planner stops with it. |
 
 Without an export, the app still starts, but every road counts as new. The page shows a warning
 when that happens.
 
 To stop it, press **Ctrl+C** in the terminal. If a road-data download was in progress, the
 finished parts are kept and the download resumes next time.
+
+### The Mac app
+
+On a Mac, the planner can be an app that you double-click. Build it once, after the install
+steps:
+
+```bash
+.venv/bin/python macos/build_app.py
+```
+
+That makes **New Roads Planner.app** in the project folder, with the planner's icon. Then:
+
+- **Double-click it** to start the planner. The page opens in your browser when the planner is
+  ready, usually within a few seconds. The app shows in the Dock while the planner runs.
+- **Click its Dock icon** to open the page again, after closing the tab, say.
+- **Quit it** (⌘Q, or right-click its Dock icon and choose Quit) to stop the planner. As with
+  Ctrl+C, a download in progress keeps its finished parts.
+
+If the planner is already running, started in Terminal say, the app opens the page and quits,
+leaving the planner to whatever started it.
+
+Things to know:
+
+- **The first time you open it**, macOS may ask whether New Roads Planner can use files in your
+  Documents or Downloads folder, if the project or your Strava export is there. Choose
+  **Allow**. If you chose Don't Allow, turn it on in System Settings → Privacy & Security →
+  Files & Folders.
+- **It uses the export you gave `--export` last time.** For a newer export, quit the app, run
+  `.venv/bin/python webapp.py --export …` once in Terminal, then stop that with Ctrl+C.
+- **It remembers where the project folder is.** If you move the folder, build the app again.
+  Updates to the planner need no rebuild, because the app runs whatever is in the folder. Build
+  it again only when the changelog says the Mac app has changed.
+- **If it can't start**, or the planner stops unexpectedly, it shows the end of the planner's
+  log. The whole log is in `~/Library/Logs/New Roads Planner.log`, which Console can open.
+- **It serves this Mac only.** To use the planner from your phone, quit the app and start the
+  planner in Terminal with `--host 0.0.0.0` (see [Using it from your phone](#using-it-from-your-phone)).
+- **To start it when you log in**, add it in System Settings → General → Login Items.
+
+It's a small AppleScript app, signed to run on this Mac only. The
+[architecture notes](architecture.md#the-mac-app) explain how it works.
 
 ## Planning a route
 
@@ -284,8 +325,10 @@ in mind:
 
 | Problem | Fix |
 |---|---|
-| "Can't reach the planner" | The terminal running `webapp.py` was closed or stopped. Start it again and reload the page. |
-| "Couldn't listen on 127.0.0.1:8765" | The app is already running in another terminal, so use that one, or start with `--port 8766`. |
+| "Can't reach the planner" | The planner isn't running. It stops when you quit the Mac app, stop or close its terminal, or restart the computer. Start it again and reload the page. |
+| "Couldn't listen on 127.0.0.1:8765" | The planner is already running, in another terminal or as the Mac app, so use that one, or start with `--port 8766`. |
+| The Mac app says "New Roads Planner couldn't start" | The message ends with advice for the usual causes. If the project folder moved, build the app again. If macOS blocked a folder, allow New Roads Planner in System Settings → Privacy & Security → Files & Folders. If another program has the port, quit it, or build the app with `--port 8767`. |
+| The Mac app opens the page, then leaves the Dock | The planner was already running, in Terminal say, and the app left it to that. Stop it there if you'd rather the app ran it. |
 | "No Strava history loaded" | Start once with `--export` pointing at your export. If you've moved the export, use its new location. |
 | "Waiting for another download of this area to finish" | The command line (or another copy of the app) is downloading the same area. This search continues once it finishes, and reuses its download. |
 | A search finds nothing | Add the suburb or town. Results near the area the map is showing come first. |

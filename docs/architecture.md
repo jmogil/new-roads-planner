@@ -71,6 +71,7 @@ and saved routes are web-app features, so far.
 | `newroutes.py` | The command line. |
 | `webapp.py` | The web app's server: static files, a JSON API, and a single background worker that runs searches. |
 | `web/` | The page: plain HTML, CSS and JavaScript with no build step. Leaflet 1.9.4 is loaded from unpkg with subresource integrity. |
+| `macos/` | The Mac app. `build_app.py` builds it, `launcher.applescript` is the app, `planner.sh` starts and stops the server for it, and `icon.py` draws its icon. |
 | `tests/` | `unittest` suites for the planner, the download lock, elevation and the HTTP API, run on a synthetic street grid (`tests/synthetic.py`) with a synthetic hill for elevation. They need no network. |
 
 ## What happens for one route request
@@ -148,8 +149,8 @@ server keeps one planner for both front ends, keeps your data on your machine, a
 dependencies: `webapp.py` uses only Python's `http.server`, `threading` and `queue`. The page
 is plain static files.
 
-The trade-off is that you have to start `webapp.py` first. The [roadmap](roadmap.md) discusses a
-hosted version.
+The trade-off is that you have to start `webapp.py` first, in Terminal or with the
+[Mac app](#the-mac-app). The [roadmap](roadmap.md) discusses a hosted version.
 
 ### Searches are jobs
 
@@ -159,7 +160,7 @@ second.
 
 - One daemon worker thread runs jobs in order. Searches are CPU-heavy and can share downloads,
   so running two at once wouldn't help. Because the thread is a daemon, Ctrl+C stops the app
-  immediately.
+  immediately, and so does SIGTERM, which `main()` turns into a Ctrl+C.
 - **Progress.** The slow steps call `progress.report(stage, done, total)`. The worker runs each
   job inside `progress.track()`, which routes those reports to the job, so the page can show the
   stage, a progress bar and the time left:
@@ -189,7 +190,7 @@ or 5xx status.
 
 ```json
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "export": "/path/to/export_12345678",
   "export_problem": null,
   "activities": {"ride": 1200, "run": 450},
@@ -344,6 +345,41 @@ The server can read your activity history and start downloads, so it only answer
   to the server, and the page can't be framed.
 - The page puts place names, route names and other text into the page as text, never as HTML.
 
+### The Mac app
+
+`macos/build_app.py` builds **New Roads Planner.app** with tools that come with macOS, so it
+needs nothing beyond `requirements.txt`:
+
+- `osacompile -s` compiles `launcher.applescript` into a stay-open AppleScript app, with the
+  project folder and port filled in.
+- `planner.sh` goes in the app's Resources and does the work, which keeps the AppleScript short.
+- `icon.py` draws the icon with numpy, and `iconutil` turns it into `applet.icns`. The default
+  icon's `Assets.car` is removed, since it would take precedence.
+- `codesign --sign -` signs the app to run on this Mac only.
+
+The app's handlers:
+
+- **run** (double-click): if a planner already answers on the port, it opens the page and quits.
+  Otherwise it runs `planner.sh start`, which starts `webapp.py --no-browser --watch-pid <the
+  app's process ID>` in the background. The planner logs to
+  `~/Library/Logs/New Roads Planner.log`, and the log before it is kept.
+- **idle** runs every half second until the planner answers (`planner.sh ready`), then opens the
+  page. After that, every 5 seconds, it checks that the server is still running. If it isn't,
+  it shows the end of the log, with advice for the usual causes, and quits.
+- **reopen** (clicking its Dock icon, or double-clicking it again) opens the page again.
+- **quit** runs `planner.sh stop`. That sends SIGTERM, which `webapp.py` treats like Ctrl+C,
+  and waits up to 10 seconds before sending SIGKILL.
+
+Waiting in `idle` rather than in `run` keeps the app responsive, so you can quit it while the
+planner is still loading. If the app is force quit or crashes, its quit handler never runs.
+`--watch-pid` covers that case: a thread in `webapp.py` checks every 2 seconds that the app's
+process still exists, and shuts the server down when it has gone. `planner.sh` only signals a
+process whose command line includes `webapp.py`, in case a process ID has been reused.
+
+Why not py2app or PyInstaller? They would bundle Python, numpy, SciPy and OSMnx into an app of
+hundreds of MB, rebuilt after every change. This app is under 400 KB, and it runs whatever is in
+the project folder.
+
 ## Adding another city's cycle network
 
 Add a `Source` to `bikenet.SOURCES` with:
@@ -389,5 +425,10 @@ endpoint. Property names are matched whatever their case.
   - saved routes from end to end
   - favouring a stand-in local bike network, and its map overlay
   - input validation, the Host and Origin checks, and static file serving
+
+  It also checks that `--watch-pid` stops the server once the watched process exits.
+- `tests/test_macos.py` checks that the icon draws and saves as a PNG, and that `planner.sh`
+  stops the server but leaves other processes alone. On a Mac, it also builds the app and checks
+  its icon, settings, script and signature.
 
 None of them needs network access or personal data, so they're safe to run anywhere.

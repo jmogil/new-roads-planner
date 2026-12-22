@@ -99,7 +99,24 @@ The export path is remembered, so from then on this is enough:
 .venv/bin/python webapp.py
 ```
 
-See the [web app guide](docs/web-app.md) for every option, and for using it from your phone.
+**On a Mac, you can make it an app you double-click.** Build it once:
+
+```bash
+.venv/bin/python macos/build_app.py
+```
+
+This puts **New Roads Planner.app** in the project folder:
+
+- Double-click it to start the planner and open it in your browser.
+- Click its Dock icon to open the page again.
+- Quit it (⌘Q) to stop the planner.
+
+Keep it in the Dock, or move it to Applications, if you like. The first time you open it, macOS
+may ask whether it can use files in your Documents or Downloads folder, if the project or your
+Strava export is there. Choose **Allow**.
+
+See the [web app guide](docs/web-app.md) for every option, more about the Mac app, and using the
+planner from your phone.
 
 ## 4. Or use the command line
 
@@ -255,8 +272,8 @@ parsed.
   names only, no personal data.
 - **SSL errors**: downloads go through `curl` to avoid old-OpenSSL problems in some system
   Pythons, so make sure `curl` is on your PATH.
-- **"Couldn't listen on 127.0.0.1:8765"**: the web app is probably already running in another
-  terminal. Use that one, or start another with `--port 8766`.
+- **"Couldn't listen on 127.0.0.1:8765"**: the web app is probably already running, in another
+  terminal or as the Mac app. Use that one, or start another with `--port 8766`.
 - **"Another process is already downloading … waiting for it to finish"**: the command line
   and the web app share their caches, and only one of them downloads a new area at a time. The
   second one waits, then reuses the download.
@@ -270,7 +287,8 @@ parsed.
 ```
 
 The tests run the planner, the download lock, elevation and the web app's API on a synthetic
-street grid, so they need no Strava data or downloads. The [changelog](CHANGELOG.md) lists what's changed, and the
+street grid, and check the Mac app's helper and build, so they need no Strava data or
+downloads. The [changelog](CHANGELOG.md) lists what's changed, and the
 [roadmap](docs/roadmap.md) lists what might come next.
 
 ## Ideas / contributing
