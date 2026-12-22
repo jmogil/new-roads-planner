@@ -46,7 +46,7 @@ import roads  # noqa: E402
 import saved  # noqa: E402
 import planner  # noqa: E402
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
 KEEP_JOBS = 12          # finished searches kept for GPX downloads (each holds its routes)
